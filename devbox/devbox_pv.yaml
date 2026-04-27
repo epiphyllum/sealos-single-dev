@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: devbox-pv
+spec:
+  capacity:
+    storage: 50Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: /var/lib/devbox-pv  # 宿主机本地目录，会自动创建
+  persistentVolumeReclaimPolicy: Retain

@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devbox-alpine
+  namespace: devbox
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: devbox-alpine
+  template:
+    metadata:
+      labels:
+        app: devbox-alpine
+    spec:
+      #####
+      # dnsPolicy: ClusterFirstWithHostNet
+      # dnsConfig:
+      #   nameservers:
+      #     # 10.96.0.10是集群的dns, 必须第一个
+      #     - 10.96.0.10
+      #     - 114.114.114.114
+      #     - 8.8.8.8      
+      containers:
+      - name: alpine
+        image: alpine
+
+          #  不限制资源
+          # resources:
+          # requests:
+          #   cpu: "2"
+          #   memory: "4Gi"
+          # limits:
+          #   cpu: "4"
+          #   memory: "8Gi"
+
+        ports:
+        - containerPort: 22
+        volumeMounts:
+        - name: data
+          mountPath: /home
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            apk update && apk add --no-cache openssh bash curl wget git vim tzdata;
+            # 设置root密码，自行修改这里的密码
+            echo "root:Dev@2026" | chpasswd;
+            # 允许root远程ssh登录
+            sed -i 's/^#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config;
+            sed -i 's/^PermitRootLogin no/PermitRootLogin yes/' /etc/ssh/sshd_config;
+            # 生成ssh密钥
+            ssh-keygen -A;
+            # 启动ssh服务并前台常驻
+            /usr/sbin/sshd -D;
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: devbox-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: devbox-alpine-svc
+  namespace: devbox
+spec:
+  selector:
+    app: devbox-alpine
+  ports:
+  - port: 22
+    targetPort: 22
+  type: NodePort
+
